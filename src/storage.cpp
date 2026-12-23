@@ -645,6 +645,67 @@ uint64_t TableStorage::file_size_bytes() const {
     return pos > 0 ? static_cast<uint64_t>(pos) : 0;
 }
 
+std::vector<DiskSlotInfo> TableStorage::inspect_disk_slots(size_t max_slots) const {
+    std::vector<DiskSlotInfo> out;
+    if (!file_.is_open()) return out;
+
+    file_.clear();
+    file_.seekg(0, std::ios::end);
+    uint64_t file_end = static_cast<uint64_t>(file_.tellg());
+    file_.seekg(static_cast<std::streamoff>(data_start_pos_), std::ios::beg);
+
+    while (static_cast<uint64_t>(file_.tellg()) < file_end && out.size() < max_slots) {
+        uint64_t slot_offset = static_cast<uint64_t>(file_.tellg());
+        uint8_t alive = 0;
+        uint32_t slot_cap = 0;
+        uint32_t payload_len = 0;
+        uint64_t row_id = 0;
+        if (!read_raw(file_, alive) ||
+            !read_raw(file_, slot_cap) ||
+            !read_raw(file_, payload_len) ||
+            !read_raw(file_, row_id)) {
+            break;
+        }
+        if (payload_len > slot_cap || slot_offset + 17 + slot_cap > file_end) {
+            break;
+        }
+
+        DiskSlotInfo info;
+        info.offset = slot_offset;
+        info.alive = (alive == 1);
+        info.slot_capacity = slot_cap;
+        info.payload_len = payload_len;
+        info.row_id = row_id;
+
+        if (alive == 1) {
+            std::vector<uint8_t> buf(payload_len);
+            if (payload_len > 0) {
+                file_.read(reinterpret_cast<char*>(&buf[0]), payload_len);
+            }
+            if (slot_cap > payload_len) {
+                file_.seekg(static_cast<std::streamoff>(slot_cap - payload_len), std::ios::cur);
+            }
+            std::vector<Value> vals;
+            if (deserialize_values(buf, schema_, vals)) {
+                std::ostringstream oss;
+                size_t shown = vals.size() > 4 ? 4 : vals.size();
+                for (size_t i = 0; i < shown; ++i) {
+                    if (i > 0) oss << " | ";
+                    oss << schema_.columns[i].name << "=" << vals[i].to_string();
+                }
+                if (vals.size() > shown) oss << " ...";
+                info.preview = oss.str();
+            }
+        } else {
+            info.preview = "(tombstone — awaiting VACUUM compaction)";
+            file_.seekg(static_cast<std::streamoff>(slot_cap), std::ios::cur);
+        }
+        out.push_back(info);
+    }
+    file_.clear();
+    return out;
+}
+
 void TableStorage::flush() {
     if (file_.is_open()) file_.flush();
 }

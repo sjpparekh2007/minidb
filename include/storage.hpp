@@ -33,6 +33,18 @@ namespace minidb {
 //     [8 bytes] row_id
 //     [payload_len bytes] encoded column values
 //     [padding bytes up to slot_capacity]
+struct DiskSlotInfo {
+    uint64_t offset;
+    bool alive;
+    uint32_t slot_capacity;
+    uint32_t payload_len;
+    uint64_t row_id;
+    std::string preview;
+
+    DiskSlotInfo()
+        : offset(0), alive(false), slot_capacity(0), payload_len(0), row_id(0) {}
+};
+
 class TableStorage {
 public:
     TableStorage(const TableSchema& schema, const std::string& file_path, int btree_order = BPlusTree::DEFAULT_ORDER);
@@ -67,6 +79,8 @@ public:
     const TableSchema& schema() const { return schema_; }
     const std::string& file_path() const { return file_path_; }
     uint64_t file_size_bytes() const;
+    uint64_t header_size_bytes() const { return data_start_pos_; }
+    std::vector<DiskSlotInfo> inspect_disk_slots(size_t max_slots = 120) const;
 
     // Flushes pending writes to OS.
     void flush();

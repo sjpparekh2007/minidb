@@ -40,6 +40,7 @@ private:
     HttpResponse handle_api_tables();
     HttpResponse handle_api_query(const std::string& body);
     HttpResponse handle_api_tree(const std::string& query);
+    HttpResponse handle_api_disk(const std::string& query);
     HttpResponse handle_api_benchmark(const std::string& query);
     HttpResponse handle_api_seed();
     HttpResponse serve_static_file(const std::string& rel_path, const std::string& content_type);

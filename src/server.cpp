@@ -262,14 +262,24 @@ HttpServer::HttpResponse HttpServer::handle_api_tree(const std::string& query) {
     const BPlusTree* real_tree = t->get_index(col_idx);
     BPlusTree viz_tree(6, real_tree->is_unique());
     const std::vector<uint64_t>& offs = t->all_offsets();
+    std::vector<int64_t> sample_keys;
     size_t cap = std::min(offs.size(), static_cast<size_t>(48));
     for (size_t i = 0; i < cap; ++i) {
         Row r;
         if (t->read_row_at(offs[i], r) && !r.values[col_idx].is_null &&
             r.values[col_idx].type == ColumnType::INT) {
             viz_tree.insert(r.values[col_idx].int_val, offs[i]);
+            sample_keys.push_back(r.values[col_idx].int_val);
         }
     }
+
+    std::ostringstream keys_json;
+    keys_json << "[";
+    for (size_t i = 0; i < sample_keys.size(); ++i) {
+        if (i > 0) keys_json << ",";
+        keys_json << sample_keys[i];
+    }
+    keys_json << "]";
 
     std::ostringstream oss;
     oss << "{\"success\":true"
@@ -280,8 +290,64 @@ HttpServer::HttpResponse HttpServer::handle_api_tree(const std::string& query) {
         << ",\"height\":" << real_tree->height()
         << ",\"nodes\":" << real_tree->node_count()
         << ",\"keys\":" << real_tree->key_count() << "}"
+        << ",\"keys\":" << keys_json.str()
         << ",\"svg\":\"" << json_escape(viz_tree.to_svg(10, 4)) << "\""
         << "}";
+    return {200, "OK", "application/json", oss.str()};
+}
+
+HttpServer::HttpResponse HttpServer::handle_api_disk(const std::string& query) {
+    std::string table_name = get_query_param(query, "table");
+    std::vector<std::string> names = engine_.table_names();
+    if (table_name.empty() && !names.empty()) table_name = names[0];
+
+    const TableStorage* t = engine_.get_table(table_name);
+    if (!t) {
+        return {404, "Not Found", "application/json",
+                "{\"success\":false,\"message\":\"Table not found.\"}"};
+    }
+
+    std::vector<DiskSlotInfo> slots = t->inspect_disk_slots(160);
+    size_t active_count = 0;
+    size_t tombstone_count = 0;
+    uint64_t active_bytes = 0;
+    uint64_t wasted_bytes = 0;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        uint64_t total_slot = 17 + static_cast<uint64_t>(slots[i].slot_capacity);
+        if (slots[i].alive) {
+            ++active_count;
+            active_bytes += total_slot;
+            wasted_bytes += static_cast<uint64_t>(slots[i].slot_capacity - slots[i].payload_len);
+        } else {
+            ++tombstone_count;
+            wasted_bytes += total_slot;
+        }
+    }
+
+    std::ostringstream oss;
+    oss << "{\"success\":true"
+        << ",\"table\":\"" << json_escape(t->schema().name) << "\""
+        << ",\"filePath\":\"" << json_escape(t->file_path()) << "\""
+        << ",\"magic\":\"MNDB\""
+        << ",\"version\":1"
+        << ",\"headerBytes\":" << t->header_size_bytes()
+        << ",\"fileSizeBytes\":" << t->file_size_bytes()
+        << ",\"activeSlots\":" << active_count
+        << ",\"tombstoneSlots\":" << tombstone_count
+        << ",\"activeBytes\":" << active_bytes
+        << ",\"wastedBytes\":" << wasted_bytes
+        << ",\"slots\":[";
+    for (size_t i = 0; i < slots.size(); ++i) {
+        if (i > 0) oss << ",";
+        oss << "{\"offset\":" << slots[i].offset
+            << ",\"alive\":" << (slots[i].alive ? "true" : "false")
+            << ",\"slotCapacity\":" << slots[i].slot_capacity
+            << ",\"payloadLen\":" << slots[i].payload_len
+            << ",\"rowId\":" << slots[i].row_id
+            << ",\"preview\":\"" << json_escape(slots[i].preview) << "\""
+            << "}";
+    }
+    oss << "]}";
     return {200, "OK", "application/json", oss.str()};
 }
 
@@ -312,6 +378,9 @@ HttpServer::HttpResponse HttpServer::handle_request(const HttpRequest& req) {
     if (req.method == "GET" && req.path == "/style.css") {
         return serve_static_file("style.css", "text/css; charset=utf-8");
     }
+    if (req.method == "GET" && req.path == "/app.js") {
+        return serve_static_file("app.js", "application/javascript; charset=utf-8");
+    }
     if (req.method == "GET" && req.path == "/api/status") {
         return handle_api_status();
     }
@@ -323,6 +392,9 @@ HttpServer::HttpResponse HttpServer::handle_request(const HttpRequest& req) {
     }
     if (req.method == "GET" && req.path == "/api/tree") {
         return handle_api_tree(req.query);
+    }
+    if (req.method == "GET" && req.path == "/api/disk") {
+        return handle_api_disk(req.query);
     }
     if (req.method == "GET" && req.path == "/api/benchmark") {
         return handle_api_benchmark(req.query);

@@ -3,338 +3,364 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MiniDB Studio — C++ Relational Engine</title>
+  <title>MiniDB Studio — C++11 Database Engine &amp; Visualizer</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <!-- Top Bar -->
   <header class="topbar">
-    <div class="brand">
-      <div class="logo">DB</div>
-      <div>
-        <div class="brand-title">MiniDB Studio</div>
-        <div class="brand-sub">C++11 Engine &middot; B+ Tree Indexing &middot; Binary Disk Storage</div>
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="logo-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8.5" ry="3.2"></ellipse>
+            <path d="M3.5 5v6c0 1.77 3.8 3.2 8.5 3.2s8.5-1.43 8.5-3.2V5"></path>
+            <path d="M3.5 11v6c0 1.77 3.8 3.2 8.5 3.2s8.5-1.43 8.5-3.2v-6"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">MiniDB Studio <span class="version-pill">v2.0</span></div>
+          <div class="brand-sub">C++11 Relational Engine &middot; B+ Tree Indexing &middot; Binary Storage</div>
+        </div>
       </div>
     </div>
-    <div class="top-stats">
-      <span class="pill ok" id="statEngine">● Engine Ready</span>
-      <span class="pill" id="statTables">0 tables</span>
-      <span class="pill" id="statRows">0 rows</span>
-      <span class="pill" id="statIndexes">0 indexes</span>
+
+    <div class="topbar-right">
+      <div class="status-chips">
+        <span class="chip chip-live" id="statEngine"><span class="pulse-dot"></span><span>Engine Ready</span></span>
+        <span class="chip" id="statTables">0 tables</span>
+        <span class="chip" id="statRows">0 rows</span>
+        <span class="chip" id="statIndexes">0 indexes</span>
+      </div>
+      <button class="cmd-trigger" id="btnCmdPalette" title="Quick Commands (Ctrl+K)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <span>Quick actions</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <button class="icon-btn" id="btnTheme" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="themeIcon">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <div class="layout">
+  <div class="workspace">
+    <!-- Left Sidebar -->
     <aside class="sidebar">
-      <div class="sidebar-head">
-        <span class="sidebar-title">Database Schema</span>
-        <button class="btn btn-secondary btn-sm" id="btnSeed">Seed Demo</button>
+      <div class="sidebar-section">
+        <div class="section-label-row">
+          <span class="section-label">Schema Explorer</span>
+          <button class="btn btn-emerald btn-xs" id="btnSeed">Seed Demo</button>
+        </div>
+        <div class="schema-list" id="schemaList">
+          <div class="card-sub">Loading tables...</div>
+        </div>
       </div>
-      <div class="schema-list" id="schemaList">
-        <div class="hint">Loading tables...</div>
+
+      <div class="sidebar-section">
+        <div class="section-label-row">
+          <span class="section-label">Query History</span>
+          <button class="btn btn-ghost btn-xs" id="btnClearHistory">Clear</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="card-sub" style="font-size:0.74rem;">Executed queries appear here.</div>
+        </div>
       </div>
     </aside>
 
-    <main class="main">
-      <nav class="tabs">
-        <button class="tab-btn active" data-tab="sql">SQL Console</button>
-        <button class="tab-btn" data-tab="tree">B+ Tree Visualizer</button>
-        <button class="tab-btn" data-tab="bench">Index Benchmark</button>
+    <!-- Main Workspace -->
+    <main class="content">
+      <!-- Navigation Tabs -->
+      <nav class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="sql" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          SQL Studio
+        </button>
+        <button class="tab-btn" data-tab="tree" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="4" rx="1"></rect><rect x="3" y="17" width="6" height="4" rx="1"></rect><rect x="15" y="17" width="6" height="4" rx="1"></rect><path d="M12 7v5M6 17v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"></path></svg>
+          B+ Tree Playground
+        </button>
+        <button class="tab-btn" data-tab="disk" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1"></rect><rect x="3" y="14" width="18" height="6" rx="1"></rect><line x1="7" y1="7" x2="7.01" y2="7"></line><line x1="7" y1="17" x2="7.01" y2="17"></line></svg>
+          Disk Storage (.mdb)
+        </button>
+        <button class="tab-btn" data-tab="bench" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+          Benchmark Race
+        </button>
       </nav>
 
-      <!-- SQL Console Tab -->
-      <section class="panel active" id="panel-sql">
-        <div class="card">
-          <div class="presets">
-            <button class="preset-btn" data-sql="SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;">Top Students</button>
-            <button class="preset-btn" data-sql="SELECT * FROM students WHERE id = 141;">PK Index Seek</button>
-            <button class="preset-btn" data-sql="SELECT * FROM students WHERE id BETWEEN 115 AND 165;">Range Scan</button>
-            <button class="preset-btn" data-sql="EXPLAIN SELECT * FROM students WHERE id = 141;">EXPLAIN Seek</button>
-            <button class="preset-btn" data-sql="SELECT COUNT(*) AS total, AVG(cgpa) AS avg_cgpa, MAX(cgpa) AS top_cgpa FROM students;">Aggregates</button>
-            <button class="preset-btn" data-sql="SHOW INDEXES;">SHOW INDEXES</button>
+      <!-- ===================== TAB 1: SQL STUDIO ===================== -->
+      <section class="tab-panel active" id="panel-sql">
+        <div class="surface-card">
+          <div class="preset-strip">
+            <button class="preset-pill" data-sql="SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;">Top Students</button>
+            <button class="preset-pill" data-sql="SELECT * FROM students WHERE id = 141;">PK Index Seek</button>
+            <button class="preset-pill" data-sql="SELECT * FROM students WHERE id BETWEEN 115 AND 165;">Range Scan</button>
+            <button class="preset-pill" data-sql="SELECT * FROM students WHERE year = 3 ORDER BY cgpa DESC;">Secondary Index</button>
+            <button class="preset-pill" data-sql="EXPLAIN SELECT * FROM students WHERE id = 141;">EXPLAIN Seek</button>
+            <button class="preset-pill" data-sql="SELECT COUNT(*) AS total, AVG(cgpa) AS avg_cgpa, MAX(cgpa) AS top_cgpa FROM students;">Aggregates</button>
+            <button class="preset-pill" data-sql="SHOW INDEXES;">SHOW INDEXES</button>
           </div>
-          <textarea class="sql-editor" id="sqlInput" spellcheck="false">SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;</textarea>
-          <div class="editor-actions">
-            <span class="hint">Tip: Press Ctrl+Enter to execute query</span>
-            <div style="display:flex;gap:0.5rem;">
-              <button class="btn btn-secondary" id="btnExplain">Explain Plan</button>
-              <button class="btn btn-primary" id="btnRun">Run Query &#9654;</button>
+
+          <div class="editor-shell">
+            <div class="editor-gutter" id="editorGutter">1</div>
+            <div class="editor-area">
+              <pre class="sql-highlight" id="sqlHighlight" aria-hidden="true"></pre>
+              <textarea class="sql-textarea" id="sqlInput" spellcheck="false" autocomplete="off">SELECT * FROM students WHERE id BETWEEN 115 AND 165;</textarea>
+            </div>
+          </div>
+
+          <div class="editor-toolbar">
+            <span class="card-sub">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run &middot; <kbd>Ctrl</kbd> + <kbd>K</kbd> for quick actions</span>
+            <div class="toolbar-actions">
+              <button class="btn btn-ghost btn-sm" id="btnFormatSql">Format</button>
+              <button class="btn btn-ghost btn-sm" id="btnExplain">Explain Plan</button>
+              <button class="btn btn-primary btn-sm" id="btnRun">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                Run Query
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="card" id="resultCard">
-          <div class="plan-bar" id="planBar">
-            <span class="hint">Run a SQL statement above to inspect results and the query execution plan.</span>
+        <!-- Animated 5-Stage Query Pipeline -->
+        <div class="surface-card">
+          <div class="card-head" style="margin-bottom:0.7rem;">
+            <div>
+              <div class="card-title">Query Execution Pipeline</div>
+              <div class="card-sub" id="planSummary">Run any SQL query to trace how MiniDB parses, plans, and fetches rows.</div>
+            </div>
+            <span class="chip" id="latencyChip">-- ms</span>
           </div>
-          <div class="table-wrap" id="resultWrap" style="margin-top:0.85rem; display:none;"></div>
+          <div class="pipeline" id="queryPipeline">
+            <div class="pipe-step" id="pipe1"><div class="pipe-idx">Stage 1</div><div class="pipe-name">SQL Parser</div><div class="pipe-detail">Lexer + AST</div></div>
+            <div class="pipe-step" id="pipe2"><div class="pipe-idx">Stage 2</div><div class="pipe-name">Optimizer</div><div class="pipe-detail">Waiting...</div></div>
+            <div class="pipe-step" id="pipe3"><div class="pipe-idx">Stage 3</div><div class="pipe-name">Access Path</div><div class="pipe-detail">Index / Scan</div></div>
+            <div class="pipe-step" id="pipe4"><div class="pipe-idx">Stage 4</div><div class="pipe-name">Disk I/O</div><div class="pipe-detail">.mdb offsets</div></div>
+            <div class="pipe-step" id="pipe5"><div class="pipe-idx">Stage 5</div><div class="pipe-name">Result Set</div><div class="pipe-detail">0 rows</div></div>
+          </div>
+          <div class="scan-meter-wrap" id="scanMeterWrap" style="display:none;">
+            <div class="scan-meter-label">
+              <span id="scanMeterText">Rows scanned: 0 / 0</span>
+              <span id="scanMeterPct">0%</span>
+            </div>
+            <div class="scan-meter-track">
+              <div class="scan-meter-fill" id="scanMeterFill" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="surface-card" id="resultsCard">
+          <div class="results-toolbar">
+            <div>
+              <div class="card-title" id="resultTitle">Query Output</div>
+              <div class="card-sub" id="resultMeta">Click any row to inspect it as formatted JSON.</div>
+            </div>
+            <div class="toolbar-actions">
+              <input class="input" id="resultFilter" placeholder="Filter results..." style="width:175px; display:none;">
+              <button class="btn btn-ghost btn-xs" id="btnExportCsv" style="display:none;">Export CSV</button>
+              <button class="btn btn-ghost btn-xs" id="btnExportJson" style="display:none;">Export JSON</button>
+            </div>
+          </div>
+          <div id="errorBox" class="error-banner" style="display:none;"></div>
+          <div class="table-scroll" id="tableScroll" style="display:none;"></div>
         </div>
       </section>
 
-      <!-- B+ Tree Visualizer Tab -->
-      <section class="panel" id="panel-tree">
-        <div class="card">
-          <div class="controls-row">
-            <label class="hint" for="treeTable">Indexed Table:</label>
-            <select id="treeTable"></select>
-            <button class="btn btn-secondary btn-sm" id="btnRefreshTree">Refresh SVG</button>
+      <!-- ===================== TAB 2: INTERACTIVE B+ TREE PLAYGROUND ===================== -->
+      <section class="tab-panel" id="panel-tree">
+        <div class="surface-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Interactive B+ Tree Search &amp; Split Animator</div>
+              <div class="card-sub">Watch <code>O(log N)</code> traversal, live node splits, and sibling leaf linked-list range scans step-by-step.</div>
+            </div>
+            <div class="toolbar-actions">
+              <select class="select" id="treeTableSelect" title="Load keys from table"></select>
+              <button class="btn btn-ghost btn-sm" id="btnTreeLoad">Sync Table</button>
+              <button class="btn btn-ghost btn-sm" id="btnTreeModeToggle">C++ SVG Snapshot</button>
+            </div>
           </div>
-          <div class="kpi-strip" id="treeStats" style="margin-bottom:0.9rem;"></div>
-          <div class="svg-box" id="treeSvgBox">
-            <div class="hint">Select a table to inspect its B+ Tree index structure.</div>
+
+          <div class="bt-controls" style="margin-bottom:0.85rem;">
+            <div class="bt-input-group">
+              <input type="number" id="btKeyInput" placeholder="Key (141)" value="141">
+              <button class="btn btn-primary btn-xs" id="btnBtSearch">Search Key</button>
+              <button class="btn btn-emerald btn-xs" id="btnBtInsert">Insert + Split</button>
+            </div>
+
+            <div class="bt-input-group">
+              <input type="number" id="btRangeMin" placeholder="Min" value="115" style="width:62px;">
+              <span class="card-sub" style="padding:0 2px;">to</span>
+              <input type="number" id="btRangeMax" placeholder="Max" value="160" style="width:62px;">
+              <button class="btn btn-ghost btn-xs" id="btnBtRange">Range Scan</button>
+            </div>
+
+            <div class="bt-input-group" style="padding:0.25rem 0.55rem;">
+              <span class="card-sub" style="font-size:0.7rem;">Speed</span>
+              <select class="select" id="btSpeed" style="border:none;padding:0.15rem 0.25rem;background:transparent;">
+                <option value="650">Slow</option>
+                <option value="340" selected>Normal</option>
+                <option value="120">Fast</option>
+              </select>
+            </div>
+
+            <button class="btn btn-danger btn-xs" id="btnBtRandom">+ Random Key</button>
+            <button class="btn btn-ghost btn-xs" id="btnBtDemo">Load 14 Keys</button>
           </div>
-          <div class="legend">
-            <span><i class="dot" style="background:#1e3a5f;border:1px solid #38bdf8"></i>Root Node</span>
-            <span><i class="dot" style="background:#1e293b;border:1px solid #64748b"></i>Internal Node</span>
-            <span><i class="dot" style="background:#0f2e2b;border:1px solid #34d399"></i>Leaf Node (linked with next pointers for range scans)</span>
+
+          <div class="kpi-grid" style="margin-bottom:0.85rem;">
+            <div class="kpi-card"><div class="kpi-label">Order (Fanout)</div><div class="kpi-value cyan" id="btStatOrder">4</div></div>
+            <div class="kpi-card"><div class="kpi-label">Tree Height</div><div class="kpi-value" id="btStatHeight">1</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Nodes</div><div class="kpi-value" id="btStatNodes">1</div></div>
+            <div class="kpi-card"><div class="kpi-label">Indexed Keys</div><div class="kpi-value emerald" id="btStatKeys">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Last Op Hops</div><div class="kpi-value amber" id="btStatHops">—</div></div>
+          </div>
+
+          <div class="bt-stage" id="btStage">
+            <div class="card-sub">Initializing B+ Tree playground...</div>
+          </div>
+
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch" style="background:#1e3a5f;border:1px solid #38bdf8;"></i>Root Node</span>
+            <span class="legend-item"><i class="swatch" style="background:#1e293b;border:1px solid #64748b;"></i>Internal Separator</span>
+            <span class="legend-item"><i class="swatch" style="background:#0f2e2b;border:1px solid #34d399;"></i>Leaf (linked via next &rarr;)</span>
+            <span class="legend-item"><i class="swatch" style="background:#312508;border:1px solid #fbbf24;"></i>Visiting</span>
+            <span class="legend-item"><i class="swatch" style="background:#073829;border:1px solid #34d399;"></i>Matched</span>
+            <span class="legend-item"><i class="swatch" style="background:#241942;border:1px solid #a78bfa;"></i>Node Split!</span>
+          </div>
+
+          <div style="margin-top:0.85rem;">
+            <div class="section-label" style="margin-bottom:0.4rem;">Step-by-Step Trace Log</div>
+            <div class="bt-log" id="btLog">
+              <div class="bt-log-line"><span class="bt-log-step">READY</span><span>Pick Search Key, Insert + Split, or Range Scan to watch the B+ Tree animate.</span></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Benchmark Tab -->
-      <section class="panel" id="panel-bench">
-        <div class="card">
-          <div class="controls-row">
-            <label class="hint" for="benchRows">Dataset Size:</label>
-            <select id="benchRows">
-              <option value="10000">10,000 rows</option>
-              <option value="25000" selected>25,000 rows</option>
-              <option value="50000">50,000 rows</option>
-            </select>
-            <button class="btn btn-primary" id="btnRunBench">Run Live C++ Benchmark</button>
+      <!-- ===================== TAB 3: DISK STORAGE MAP ===================== -->
+      <section class="tab-panel" id="panel-disk">
+        <div class="surface-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Live Binary <code>.mdb</code> Storage Inspector</div>
+              <div class="card-sub" id="diskPathSub">Visual byte-offset map of your table file on disk — watch active slots and deleted tombstones live.</div>
+            </div>
+            <div class="toolbar-actions">
+              <select class="select" id="diskTableSelect"></select>
+              <button class="btn btn-emerald btn-sm" id="btnDiskInsert">+ Insert Row</button>
+              <button class="btn btn-ghost btn-sm" id="btnDiskGrow">Grow Last Row</button>
+              <button class="btn btn-danger btn-sm" id="btnDiskDelete">Delete Last</button>
+              <button class="btn btn-ghost btn-sm" id="btnDiskRefresh">Refresh</button>
+            </div>
           </div>
-          <div class="hint" id="benchStatus">Runs real disk-backed Full Table Scan O(N) vs. B+ Tree Index Seek O(log N) on a temporary <code>.mdb</code> table.</div>
-          <div class="bench-grid" id="benchResults" style="display:none;"></div>
+
+          <div class="kpi-grid" style="margin-bottom:0.9rem;">
+            <div class="kpi-card"><div class="kpi-label">File Size</div><div class="kpi-value cyan" id="diskSize">-- B</div></div>
+            <div class="kpi-card"><div class="kpi-label">Header Size</div><div class="kpi-value" id="diskHeader">-- B</div></div>
+            <div class="kpi-card"><div class="kpi-label">Active Slots</div><div class="kpi-value emerald" id="diskActive">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Tombstones</div><div class="kpi-value" id="diskTombstones" style="color:var(--rose)">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Wasted Bytes</div><div class="kpi-value amber" id="diskWasted">0 B</div></div>
+          </div>
+
+          <div class="disk-map" id="diskMap">
+            <div class="card-sub">Open this tab with the C++ server running to inspect live <code>.mdb</code> binary slots.</div>
+          </div>
+
+          <div class="legend-row" style="margin-bottom:0.85rem;">
+            <span class="legend-item"><i class="swatch" style="background:rgba(14,165,233,0.35);border:1px solid #38bdf8;"></i>Header ("MNDB" Magic + Schema)</span>
+            <span class="legend-item"><i class="swatch" style="background:rgba(16,185,129,0.22);border:1px solid #34d399;"></i>Active Row Slot (alive = 1)</span>
+            <span class="legend-item"><i class="swatch" style="background:rgba(244,63,94,0.2);border:1px dashed #fb7185;"></i>Tombstone Slot (alive = 0, awaiting VACUUM)</span>
+          </div>
+
+          <div class="disk-inspector" id="diskInspector">
+            <div class="insp-field"><span>Selected Block</span>Click any block above to inspect its exact byte offset and payload.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 4: BENCHMARK RACE ===================== -->
+      <section class="tab-panel" id="panel-bench">
+        <div class="surface-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Live Benchmark Race: Full Scan vs. B+ Tree</div>
+              <div class="card-sub">Runs real disk-backed queries in C++ on a temporary <code>.mdb</code> file, then races the actual timings side-by-side.</div>
+            </div>
+            <div class="toolbar-actions">
+              <select class="select" id="benchRows">
+                <option value="10000">10,000 rows</option>
+                <option value="25000" selected>25,000 rows</option>
+                <option value="50000">50,000 rows</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="btnRunBench">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                Run &amp; Race!
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="benchKpis" style="margin-bottom:0.95rem;">
+            <div class="kpi-card"><div class="kpi-label">Lookup Speedup</div><div class="kpi-value emerald" id="bkLookup">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">Range Speedup</div><div class="kpi-value cyan" id="bkRange">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">Insert Speed</div><div class="kpi-value" id="bkInsert">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">B+ Tree Height</div><div class="kpi-value amber" id="bkHeight">—</div></div>
+          </div>
+
+          <div class="race-arena" id="raceArena">
+            <div class="card-sub" id="benchStatus" style="color:#94a3b8;">Click <strong>Run &amp; Race!</strong> to measure real disk-backed C++ performance.</div>
+            <div class="race-lane">
+              <div class="race-lane-meta">
+                <span>Full Table Scan &mdash; <code>O(N)</code></span>
+                <span id="raceScanTime">— ms</span>
+              </div>
+              <div class="race-track"><div class="race-fill scan" id="raceScanFill"></div></div>
+            </div>
+            <div class="race-lane">
+              <div class="race-lane-meta">
+                <span>B+ Tree Index Seek &mdash; <code>O(log N)</code></span>
+                <span id="raceIdxTime">— ms</span>
+              </div>
+              <div class="race-track"><div class="race-fill btree" id="raceIdxFill"></div></div>
+            </div>
+          </div>
+
+          <div class="chart-grid" id="benchCharts" style="margin-top:1rem; display:none;"></div>
         </div>
       </section>
     </main>
   </div>
 
-  <script>
-    const qs = (s) => document.querySelector(s);
-    const qsa = (s) => document.querySelectorAll(s);
+  <!-- Ctrl+K Command Palette Modal -->
+  <div class="modal-backdrop" id="cmdModal">
+    <div class="modal-box" role="dialog" aria-label="Quick Actions">
+      <input class="modal-input" id="cmdInput" placeholder="Search queries, tabs, or actions..." autocomplete="off">
+      <div class="palette-list" id="cmdList"></div>
+    </div>
+  </div>
 
-    function esc(s) {
-      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
+  <!-- Row JSON Inspector Modal -->
+  <div class="modal-backdrop" id="rowModal">
+    <div class="modal-box" role="dialog" aria-label="Row Inspector">
+      <div class="card-head" style="padding:0.85rem 1.05rem;border-bottom:1px solid var(--border);margin:0;">
+        <div class="card-title">Row JSON Inspector</div>
+        <div class="toolbar-actions">
+          <button class="btn btn-ghost btn-xs" id="btnCopyRowJson">Copy JSON</button>
+          <button class="btn btn-ghost btn-xs" id="btnCloseRowModal">Close</button>
+        </div>
+      </div>
+      <pre class="row-json-pre" id="rowJsonPre"></pre>
+    </div>
+  </div>
 
-    // Tabs
-    qsa('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        qsa('.tab-btn').forEach(b => b.classList.remove('active'));
-        qsa('.panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        qs('#panel-' + btn.dataset.tab).classList.add('active');
-        if (btn.dataset.tab === 'tree') loadTree();
-      });
-    });
+  <!-- Toast Stack -->
+  <div class="toast-container" id="toastContainer"></div>
 
-    async function refreshStatus() {
-      const r = await fetch('/api/status');
-      const d = await r.json();
-      qs('#statTables').textContent = d.tableCount + ' tables';
-      qs('#statRows').textContent = d.totalRows + ' rows';
-      qs('#statIndexes').textContent = d.indexCount + ' indexes';
-    }
-
-    async function refreshTables() {
-      const r = await fetch('/api/tables');
-      const d = await r.json();
-      const list = qs('#schemaList');
-      const sel = qs('#treeTable');
-      const prev = sel.value;
-      sel.innerHTML = '';
-
-      if (!d.tables || d.tables.length === 0) {
-        list.innerHTML = '<div class="hint">No tables yet. Click "Seed Demo" to load sample tables.</div>';
-        return;
-      }
-
-      list.innerHTML = d.tables.map(t => {
-        const cols = t.columns.map(c =>
-          `<div class="col-item">
-            <span>${esc(c.name)}</span>
-            <span class="col-tags">
-              ${c.primaryKey ? '<span class="tag tag-pk">PK</span>' : ''}
-              ${c.indexed ? '<span class="tag tag-idx">IDX</span>' : ''}
-              <span class="tag-type">${esc(c.type)}</span>
-            </span>
-          </div>`
-        ).join('');
-        return `<div class="table-card">
-          <div class="table-card-head" onclick="previewTable('${esc(t.name)}')">
-            <span class="table-name">${esc(t.name)}</span>
-            <span class="row-badge">${t.rows} rows</span>
-          </div>
-          <div class="col-list">${cols}</div>
-        </div>`;
-      }).join('');
-
-      d.tables.forEach(t => {
-        const opt = document.createElement('option');
-        opt.value = t.name;
-        opt.textContent = t.name + ' (' + t.rows + ' rows)';
-        sel.appendChild(opt);
-      });
-      if (prev) sel.value = prev;
-    }
-
-    function previewTable(name) {
-      qs('#sqlInput').value = `SELECT * FROM ${name} LIMIT 25;`;
-      runQuery();
-    }
-
-    async function runQuery(customSql) {
-      const sql = (customSql !== undefined ? customSql : qs('#sqlInput').value).trim();
-      if (!sql) return;
-      const planBar = qs('#planBar');
-      const wrap = qs('#resultWrap');
-      planBar.className = 'plan-bar';
-      planBar.innerHTML = '<span class="hint">Executing...</span>';
-
-      try {
-        const r = await fetch('/api/query', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sql })
-        });
-        const d = await r.json();
-
-        if (!d.success) {
-          planBar.className = 'plan-bar error';
-          planBar.innerHTML = `<strong>ERROR:</strong> ${esc(d.message)}`;
-          wrap.style.display = 'none';
-          return;
-        }
-
-        const op = d.plan.operation || 'OK';
-        const badgeCls = op.includes('INDEX') ? 'plan-badge index' : (op.includes('FULL') ? 'plan-badge scan' : 'plan-badge');
-        planBar.innerHTML = `
-          <span class="${badgeCls}">${esc(op)}</span>
-          <span>${esc(d.message)}</span>
-          <span class="hint">&middot; Scanned: ${d.plan.rowsScanned}/${d.plan.totalRows}</span>
-          <span class="hint">&middot; Time: ${Number(d.plan.elapsedMs).toFixed(3)} ms</span>
-        `;
-
-        if (d.columns && d.columns.length > 0) {
-          let html = '<table><thead><tr>' + d.columns.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
-          if (d.rows.length === 0) {
-            html += `<tr><td colspan="${d.columns.length}" style="color:#94a3b8;text-align:center;">(0 rows)</td></tr>`;
-          } else {
-            html += d.rows.map(row => '<tr>' + row.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
-          }
-          html += '</tbody></table>';
-          wrap.innerHTML = html;
-          wrap.style.display = 'block';
-        } else {
-          wrap.style.display = 'none';
-        }
-
-        refreshStatus();
-        refreshTables();
-      } catch (e) {
-        planBar.className = 'plan-bar error';
-        planBar.textContent = 'Connection error: ' + e.message;
-      }
-    }
-
-    async function loadTree() {
-      const table = qs('#treeTable').value;
-      if (!table) return;
-      const box = qs('#treeSvgBox');
-      const stats = qs('#treeStats');
-      const r = await fetch('/api/tree?table=' + encodeURIComponent(table));
-      const d = await r.json();
-      if (!d.success) {
-        box.innerHTML = `<div class="hint">${esc(d.message)}</div>`;
-        stats.innerHTML = '';
-        return;
-      }
-      stats.innerHTML = `
-        <div class="kpi-box"><div class="kpi-label">Index</div><div class="kpi-val" style="font-size:1rem">${esc(d.indexName)}</div></div>
-        <div class="kpi-box"><div class="kpi-label">Engine Order</div><div class="kpi-val">${d.realStats.order}</div></div>
-        <div class="kpi-box"><div class="kpi-label">Tree Height</div><div class="kpi-val">${d.realStats.height}</div></div>
-        <div class="kpi-box"><div class="kpi-label">Indexed Keys</div><div class="kpi-val">${d.realStats.keys}</div></div>
-      `;
-      box.innerHTML = d.svg;
-    }
-
-    async function runBench() {
-      const rows = qs('#benchRows').value;
-      const status = qs('#benchStatus');
-      const box = qs('#benchResults');
-      const btn = qs('#btnRunBench');
-      btn.disabled = true;
-      status.textContent = `Running benchmark on ${Number(rows).toLocaleString()} disk-backed rows...`;
-
-      try {
-        const r = await fetch('/api/benchmark?rows=' + encodeURIComponent(rows));
-        const b = await r.json();
-        const lMax = Math.max(b.fullScanLookupMs, b.btreeLookupMs, 1);
-        const rMax = Math.max(b.fullScanRangeMs, b.btreeRangeMs, 1);
-
-        status.innerHTML = `Inserted <strong>${b.rowCount.toLocaleString()}</strong> rows in <strong>${b.insertMs.toFixed(1)} ms</strong> (B+ Tree height=${b.btreeHeight}, nodes=${b.btreeNodes}).`;
-        box.style.display = 'grid';
-        box.innerHTML = `
-          <div class="bench-card">
-            <h3>${b.lookupQueries} Random Point Lookups</h3>
-            <div class="bar-row">
-              <div class="bar-meta"><span>Full Table Scan O(N)</span><span>${b.fullScanLookupMs.toFixed(2)} ms</span></div>
-              <div class="bar-track"><div class="bar-fill bar-scan" style="width:${(b.fullScanLookupMs/lMax)*100}%"></div></div>
-            </div>
-            <div class="bar-row">
-              <div class="bar-meta"><span>B+ Tree Seek O(log N)</span><span>${b.btreeLookupMs.toFixed(2)} ms</span></div>
-              <div class="bar-track"><div class="bar-fill bar-idx" style="width:${Math.max(2,(b.btreeLookupMs/lMax)*100)}%"></div></div>
-            </div>
-            <div class="speedup">&#9889; ${b.lookupSpeedup.toFixed(1)}x faster with B+ Tree</div>
-          </div>
-          <div class="bench-card">
-            <h3>${b.rangeQueries} Range Scans (100-row window)</h3>
-            <div class="bar-row">
-              <div class="bar-meta"><span>Full Table Scan O(N)</span><span>${b.fullScanRangeMs.toFixed(2)} ms</span></div>
-              <div class="bar-track"><div class="bar-fill bar-scan" style="width:${(b.fullScanRangeMs/rMax)*100}%"></div></div>
-            </div>
-            <div class="bar-row">
-              <div class="bar-meta"><span>B+ Tree Leaf Scan O(log N + K)</span><span>${b.btreeRangeMs.toFixed(2)} ms</span></div>
-              <div class="bar-track"><div class="bar-fill bar-idx" style="width:${Math.max(2,(b.btreeRangeMs/rMax)*100)}%"></div></div>
-            </div>
-            <div class="speedup">&#9889; ${b.rangeSpeedup.toFixed(1)}x faster with leaf linked-list</div>
-          </div>
-        `;
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    qs('#btnRun').addEventListener('click', () => runQuery());
-    qs('#btnExplain').addEventListener('click', () => {
-      const q = qs('#sqlInput').value.trim();
-      if (!q.toUpperCase().startsWith('EXPLAIN')) runQuery('EXPLAIN ' + q);
-      else runQuery(q);
-    });
-    qs('#sqlInput').addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runQuery();
-    });
-    qsa('.preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        qs('#sqlInput').value = btn.dataset.sql;
-        runQuery(btn.dataset.sql);
-      });
-    });
-    qs('#btnSeed').addEventListener('click', async () => {
-      await fetch('/api/seed', { method: 'POST' });
-      await refreshStatus();
-      await refreshTables();
-      runQuery('SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;');
-    });
-    qs('#btnRefreshTree').addEventListener('click', loadTree);
-    qs('#treeTable').addEventListener('change', loadTree);
-    qs('#btnRunBench').addEventListener('click', runBench);
-
-    (async function init() {
-      await refreshStatus();
-      await refreshTables();
-      runQuery();
-    })();
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>
