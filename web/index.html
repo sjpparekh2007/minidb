@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiniDB Studio — C++ Relational Engine</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">DB</div>
+      <div>
+        <div class="brand-title">MiniDB Studio</div>
+        <div class="brand-sub">C++11 Engine &middot; B+ Tree Indexing &middot; Binary Disk Storage</div>
+      </div>
+    </div>
+    <div class="top-stats">
+      <span class="pill ok" id="statEngine">● Engine Ready</span>
+      <span class="pill" id="statTables">0 tables</span>
+      <span class="pill" id="statRows">0 rows</span>
+      <span class="pill" id="statIndexes">0 indexes</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <span class="sidebar-title">Database Schema</span>
+        <button class="btn btn-secondary btn-sm" id="btnSeed">Seed Demo</button>
+      </div>
+      <div class="schema-list" id="schemaList">
+        <div class="hint">Loading tables...</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="sql">SQL Console</button>
+        <button class="tab-btn" data-tab="tree">B+ Tree Visualizer</button>
+        <button class="tab-btn" data-tab="bench">Index Benchmark</button>
+      </nav>
+
+      <!-- SQL Console Tab -->
+      <section class="panel active" id="panel-sql">
+        <div class="card">
+          <div class="presets">
+            <button class="preset-btn" data-sql="SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;">Top Students</button>
+            <button class="preset-btn" data-sql="SELECT * FROM students WHERE id = 141;">PK Index Seek</button>
+            <button class="preset-btn" data-sql="SELECT * FROM students WHERE id BETWEEN 115 AND 165;">Range Scan</button>
+            <button class="preset-btn" data-sql="EXPLAIN SELECT * FROM students WHERE id = 141;">EXPLAIN Seek</button>
+            <button class="preset-btn" data-sql="SELECT COUNT(*) AS total, AVG(cgpa) AS avg_cgpa, MAX(cgpa) AS top_cgpa FROM students;">Aggregates</button>
+            <button class="preset-btn" data-sql="SHOW INDEXES;">SHOW INDEXES</button>
+          </div>
+          <textarea class="sql-editor" id="sqlInput" spellcheck="false">SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;</textarea>
+          <div class="editor-actions">
+            <span class="hint">Tip: Press Ctrl+Enter to execute query</span>
+            <div style="display:flex;gap:0.5rem;">
+              <button class="btn btn-secondary" id="btnExplain">Explain Plan</button>
+              <button class="btn btn-primary" id="btnRun">Run Query &#9654;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="resultCard">
+          <div class="plan-bar" id="planBar">
+            <span class="hint">Run a SQL statement above to inspect results and the query execution plan.</span>
+          </div>
+          <div class="table-wrap" id="resultWrap" style="margin-top:0.85rem; display:none;"></div>
+        </div>
+      </section>
+
+      <!-- B+ Tree Visualizer Tab -->
+      <section class="panel" id="panel-tree">
+        <div class="card">
+          <div class="controls-row">
+            <label class="hint" for="treeTable">Indexed Table:</label>
+            <select id="treeTable"></select>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshTree">Refresh SVG</button>
+          </div>
+          <div class="kpi-strip" id="treeStats" style="margin-bottom:0.9rem;"></div>
+          <div class="svg-box" id="treeSvgBox">
+            <div class="hint">Select a table to inspect its B+ Tree index structure.</div>
+          </div>
+          <div class="legend">
+            <span><i class="dot" style="background:#1e3a5f;border:1px solid #38bdf8"></i>Root Node</span>
+            <span><i class="dot" style="background:#1e293b;border:1px solid #64748b"></i>Internal Node</span>
+            <span><i class="dot" style="background:#0f2e2b;border:1px solid #34d399"></i>Leaf Node (linked with next pointers for range scans)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Benchmark Tab -->
+      <section class="panel" id="panel-bench">
+        <div class="card">
+          <div class="controls-row">
+            <label class="hint" for="benchRows">Dataset Size:</label>
+            <select id="benchRows">
+              <option value="10000">10,000 rows</option>
+              <option value="25000" selected>25,000 rows</option>
+              <option value="50000">50,000 rows</option>
+            </select>
+            <button class="btn btn-primary" id="btnRunBench">Run Live C++ Benchmark</button>
+          </div>
+          <div class="hint" id="benchStatus">Runs real disk-backed Full Table Scan O(N) vs. B+ Tree Index Seek O(log N) on a temporary <code>.mdb</code> table.</div>
+          <div class="bench-grid" id="benchResults" style="display:none;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const qs = (s) => document.querySelector(s);
+    const qsa = (s) => document.querySelectorAll(s);
+
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Tabs
+    qsa('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        qsa('.tab-btn').forEach(b => b.classList.remove('active'));
+        qsa('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        qs('#panel-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'tree') loadTree();
+      });
+    });
+
+    async function refreshStatus() {
+      const r = await fetch('/api/status');
+      const d = await r.json();
+      qs('#statTables').textContent = d.tableCount + ' tables';
+      qs('#statRows').textContent = d.totalRows + ' rows';
+      qs('#statIndexes').textContent = d.indexCount + ' indexes';
+    }
+
+    async function refreshTables() {
+      const r = await fetch('/api/tables');
+      const d = await r.json();
+      const list = qs('#schemaList');
+      const sel = qs('#treeTable');
+      const prev = sel.value;
+      sel.innerHTML = '';
+
+      if (!d.tables || d.tables.length === 0) {
+        list.innerHTML = '<div class="hint">No tables yet. Click "Seed Demo" to load sample tables.</div>';
+        return;
+      }
+
+      list.innerHTML = d.tables.map(t => {
+        const cols = t.columns.map(c =>
+          `<div class="col-item">
+            <span>${esc(c.name)}</span>
+            <span class="col-tags">
+              ${c.primaryKey ? '<span class="tag tag-pk">PK</span>' : ''}
+              ${c.indexed ? '<span class="tag tag-idx">IDX</span>' : ''}
+              <span class="tag-type">${esc(c.type)}</span>
+            </span>
+          </div>`
+        ).join('');
+        return `<div class="table-card">
+          <div class="table-card-head" onclick="previewTable('${esc(t.name)}')">
+            <span class="table-name">${esc(t.name)}</span>
+            <span class="row-badge">${t.rows} rows</span>
+          </div>
+          <div class="col-list">${cols}</div>
+        </div>`;
+      }).join('');
+
+      d.tables.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.name;
+        opt.textContent = t.name + ' (' + t.rows + ' rows)';
+        sel.appendChild(opt);
+      });
+      if (prev) sel.value = prev;
+    }
+
+    function previewTable(name) {
+      qs('#sqlInput').value = `SELECT * FROM ${name} LIMIT 25;`;
+      runQuery();
+    }
+
+    async function runQuery(customSql) {
+      const sql = (customSql !== undefined ? customSql : qs('#sqlInput').value).trim();
+      if (!sql) return;
+      const planBar = qs('#planBar');
+      const wrap = qs('#resultWrap');
+      planBar.className = 'plan-bar';
+      planBar.innerHTML = '<span class="hint">Executing...</span>';
+
+      try {
+        const r = await fetch('/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sql })
+        });
+        const d = await r.json();
+
+        if (!d.success) {
+          planBar.className = 'plan-bar error';
+          planBar.innerHTML = `<strong>ERROR:</strong> ${esc(d.message)}`;
+          wrap.style.display = 'none';
+          return;
+        }
+
+        const op = d.plan.operation || 'OK';
+        const badgeCls = op.includes('INDEX') ? 'plan-badge index' : (op.includes('FULL') ? 'plan-badge scan' : 'plan-badge');
+        planBar.innerHTML = `
+          <span class="${badgeCls}">${esc(op)}</span>
+          <span>${esc(d.message)}</span>
+          <span class="hint">&middot; Scanned: ${d.plan.rowsScanned}/${d.plan.totalRows}</span>
+          <span class="hint">&middot; Time: ${Number(d.plan.elapsedMs).toFixed(3)} ms</span>
+        `;
+
+        if (d.columns && d.columns.length > 0) {
+          let html = '<table><thead><tr>' + d.columns.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+          if (d.rows.length === 0) {
+            html += `<tr><td colspan="${d.columns.length}" style="color:#94a3b8;text-align:center;">(0 rows)</td></tr>`;
+          } else {
+            html += d.rows.map(row => '<tr>' + row.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+          }
+          html += '</tbody></table>';
+          wrap.innerHTML = html;
+          wrap.style.display = 'block';
+        } else {
+          wrap.style.display = 'none';
+        }
+
+        refreshStatus();
+        refreshTables();
+      } catch (e) {
+        planBar.className = 'plan-bar error';
+        planBar.textContent = 'Connection error: ' + e.message;
+      }
+    }
+
+    async function loadTree() {
+      const table = qs('#treeTable').value;
+      if (!table) return;
+      const box = qs('#treeSvgBox');
+      const stats = qs('#treeStats');
+      const r = await fetch('/api/tree?table=' + encodeURIComponent(table));
+      const d = await r.json();
+      if (!d.success) {
+        box.innerHTML = `<div class="hint">${esc(d.message)}</div>`;
+        stats.innerHTML = '';
+        return;
+      }
+      stats.innerHTML = `
+        <div class="kpi-box"><div class="kpi-label">Index</div><div class="kpi-val" style="font-size:1rem">${esc(d.indexName)}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Engine Order</div><div class="kpi-val">${d.realStats.order}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Tree Height</div><div class="kpi-val">${d.realStats.height}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Indexed Keys</div><div class="kpi-val">${d.realStats.keys}</div></div>
+      `;
+      box.innerHTML = d.svg;
+    }
+
+    async function runBench() {
+      const rows = qs('#benchRows').value;
+      const status = qs('#benchStatus');
+      const box = qs('#benchResults');
+      const btn = qs('#btnRunBench');
+      btn.disabled = true;
+      status.textContent = `Running benchmark on ${Number(rows).toLocaleString()} disk-backed rows...`;
+
+      try {
+        const r = await fetch('/api/benchmark?rows=' + encodeURIComponent(rows));
+        const b = await r.json();
+        const lMax = Math.max(b.fullScanLookupMs, b.btreeLookupMs, 1);
+        const rMax = Math.max(b.fullScanRangeMs, b.btreeRangeMs, 1);
+
+        status.innerHTML = `Inserted <strong>${b.rowCount.toLocaleString()}</strong> rows in <strong>${b.insertMs.toFixed(1)} ms</strong> (B+ Tree height=${b.btreeHeight}, nodes=${b.btreeNodes}).`;
+        box.style.display = 'grid';
+        box.innerHTML = `
+          <div class="bench-card">
+            <h3>${b.lookupQueries} Random Point Lookups</h3>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Full Table Scan O(N)</span><span>${b.fullScanLookupMs.toFixed(2)} ms</span></div>
+              <div class="bar-track"><div class="bar-fill bar-scan" style="width:${(b.fullScanLookupMs/lMax)*100}%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>B+ Tree Seek O(log N)</span><span>${b.btreeLookupMs.toFixed(2)} ms</span></div>
+              <div class="bar-track"><div class="bar-fill bar-idx" style="width:${Math.max(2,(b.btreeLookupMs/lMax)*100)}%"></div></div>
+            </div>
+            <div class="speedup">&#9889; ${b.lookupSpeedup.toFixed(1)}x faster with B+ Tree</div>
+          </div>
+          <div class="bench-card">
+            <h3>${b.rangeQueries} Range Scans (100-row window)</h3>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Full Table Scan O(N)</span><span>${b.fullScanRangeMs.toFixed(2)} ms</span></div>
+              <div class="bar-track"><div class="bar-fill bar-scan" style="width:${(b.fullScanRangeMs/rMax)*100}%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>B+ Tree Leaf Scan O(log N + K)</span><span>${b.btreeRangeMs.toFixed(2)} ms</span></div>
+              <div class="bar-track"><div class="bar-fill bar-idx" style="width:${Math.max(2,(b.btreeRangeMs/rMax)*100)}%"></div></div>
+            </div>
+            <div class="speedup">&#9889; ${b.rangeSpeedup.toFixed(1)}x faster with leaf linked-list</div>
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    qs('#btnRun').addEventListener('click', () => runQuery());
+    qs('#btnExplain').addEventListener('click', () => {
+      const q = qs('#sqlInput').value.trim();
+      if (!q.toUpperCase().startsWith('EXPLAIN')) runQuery('EXPLAIN ' + q);
+      else runQuery(q);
+    });
+    qs('#sqlInput').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runQuery();
+    });
+    qsa('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        qs('#sqlInput').value = btn.dataset.sql;
+        runQuery(btn.dataset.sql);
+      });
+    });
+    qs('#btnSeed').addEventListener('click', async () => {
+      await fetch('/api/seed', { method: 'POST' });
+      await refreshStatus();
+      await refreshTables();
+      runQuery('SELECT * FROM students ORDER BY cgpa DESC LIMIT 10;');
+    });
+    qs('#btnRefreshTree').addEventListener('click', loadTree);
+    qs('#treeTable').addEventListener('change', loadTree);
+    qs('#btnRunBench').addEventListener('click', runBench);
+
+    (async function init() {
+      await refreshStatus();
+      await refreshTables();
+      runQuery();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Build artifacts
+minidb
+minidb.exe
+test_minidb
+test_minidb.exe
+*.o
+*.obj
+
+# Runtime database files & temp test data
+data/*.mdb
+data/*.sql
+test_data_tmp/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
